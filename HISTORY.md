@@ -1,5 +1,14 @@
 # History
 
+## 0.19.0 - 2026-12-01
+
+- The web GUI runs on Snille's WebUI Kit 0.4.3 (in `src/web/kit/`), like Erik's other services: the kit's colours, type, buttons, fields, tabs and dialogs in the snille skin, dark and light. `style.css` keeps only the layout and the parts this app alone has, written with the kit's tokens; the Proxmox-like preview keeps Proxmox's own colours.
+- Interface icons are Lucide icons from the kit (`lucide.js`) instead of Font Awesome. Font Awesome stays for the heading and section icons of a Note, which Proxmox shows.
+- The theme is set by `theme.js` in `<head>`, before the page draws. "Follow the system" asks the browser for dark or light and changes with it.
+- A new favicon from the kit (`favicon.ico`, `favicon.svg`, `apple-touch-icon.png`); `favicon-32.png` and `favicon-192.png` are gone.
+- The README shows a screenshot of the editor, made with made-up guests (`docs/images/editor.png`).
+- A test checks that the page loads the kit and that every icon the GUI uses is in the kit.
+
 ## 0.18.0 - 2026-11-26
 
 - Rate limiting for `/api` and `/mcp`: each client address may send `RATE_LIMIT` requests per minute (600 by default) in one burst, then they refill evenly. Too many get HTTP 429 with `Retry-After`. Icon images, the web GUI's files and `/health/live` are not counted, so a large icon set still loads. Behind a reverse proxy all users share one limit, because the proxy is the client; `X-Forwarded-For` is not trusted, since it can be forged. `RATE_LIMIT=0` turns it off. The start-up log shows the limit.

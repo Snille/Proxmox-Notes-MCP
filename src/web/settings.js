@@ -4,6 +4,7 @@ import { LAYOUTS } from '/format/index.mjs';
 import { LANGUAGES, t } from './i18n.js';
 import { addIcon, fontAwesomeNames, labelFromFile, listIcons, matches, openIconDialog, removeIcon, renameIcon, renderGrid } from './library.js';
 import { importPack, openExportDialog } from './packs.js';
+import { lucideIcon } from './lucide.js';
 
 const $ = id => document.getElementById(id);
 
@@ -156,8 +157,8 @@ async function loadHosts() {
             ctx.el('span', { class: 'badge muted', text: t(host.secretSource === 'file' ? 'set.secretFile' : 'set.secretStored') })
           ])
         ]),
-        ctx.el('button', { type: 'button', class: 'small', onclick: () => editHost(host) }, [ctx.el('i', { class: 'fa fa-pencil' }), ` ${t('edit')}`]),
-        ctx.el('button', { type: 'button', class: 'small danger', onclick: () => removeHost(host) }, [ctx.el('i', { class: 'fa fa-trash' }), ` ${t('remove')}`])
+        ctx.el('button', { type: 'button', class: 'ghost small', onclick: () => editHost(host) }, [lucideIcon('pencil'), ` ${t('edit')}`]),
+        ctx.el('button', { type: 'button', class: 'ghost small danger-hover', onclick: () => removeHost(host) }, [lucideIcon('trash-2'), ` ${t('remove')}`])
       ]));
     }
   } catch (error) {
@@ -211,11 +212,11 @@ async function readCertificate() {
       ctx.el('div', { class: 'small', text: t('set.certSubject', { subject: cert.subject || '?', issuer: cert.issuer || '?', validTo: cert.validTo }) }),
       ctx.el('code', { class: 'fingerprint', text: cert.fingerprint }),
       ctx.el('p', { class: 'small', text: t('set.certCompare') }),
-      ctx.el('button', { type: 'button', class: 'small', onclick: () => {
+      ctx.el('button', { type: 'button', class: 'ghost small', onclick: () => {
         $('hostFingerprint').value = cert.fingerprint;
         $('hostVerifyTls').disabled = true;
         box.hidden = true;
-      } }, [ctx.el('i', { class: 'fa fa-thumb-tack' }), ` ${t('set.usePin')}`])
+      } }, [lucideIcon('pin'), ` ${t('set.usePin')}`])
     );
   } catch (error) {
     box.hidden = false;
@@ -318,9 +319,9 @@ function renderWebSets() {
       ctx.el('label', { class: 'label' }, [ctx.el('span', { text: t('web.folder') }), text('folder', { placeholder: '/icons/blue/100x100' })]),
       result,
       ctx.el('div', { class: 'row-buttons' }, [
-        ctx.el('button', { type: 'button', class: 'small', onclick: () => testWebSet(set, result) }, [ctx.el('i', { class: 'fa fa-plug' }), ctx.el('span', { text: ` ${t('set.test')}` })]),
-        ctx.el('button', { type: 'button', class: 'small danger', onclick: () => { list.splice(index, 1); renderWebSets(); } }, [
-          ctx.el('i', { class: 'fa fa-trash' }), ctx.el('span', { text: ` ${t('remove')}` })
+        ctx.el('button', { type: 'button', class: 'ghost small', onclick: () => testWebSet(set, result) }, [lucideIcon('plug'), ctx.el('span', { text: ` ${t('set.test')}` })]),
+        ctx.el('button', { type: 'button', class: 'ghost small danger-hover', onclick: () => { list.splice(index, 1); renderWebSets(); } }, [
+          lucideIcon('trash-2'), ctx.el('span', { text: ` ${t('remove')}` })
         ])
       ])
     ]);
@@ -405,10 +406,10 @@ function renderStyles() {
       ]),
       ctx.el('label', { class: 'label' }, [ctx.el('span', { text: t('gen.stylePrompt') }), ctx.el('textarea', { rows: 2, text: style.prompt, oninput: event => { style.prompt = event.target.value; } })]),
       ctx.el('div', { class: 'row-buttons' }, [
-        ctx.el('button', { type: 'button', class: 'small icon', title: t('moveUp'), disabled: index === 0, onclick: move(-1) }, [ctx.el('i', { class: 'fa fa-arrow-up' })]),
-        ctx.el('button', { type: 'button', class: 'small icon', title: t('moveDown'), disabled: index === list.length - 1, onclick: move(1) }, [ctx.el('i', { class: 'fa fa-arrow-down' })]),
-        ctx.el('button', { type: 'button', class: 'small danger', onclick: () => { list.splice(index, 1); renderStyles(); } }, [
-          ctx.el('i', { class: 'fa fa-trash' }), ctx.el('span', { text: ` ${t('remove')}` })
+        ctx.el('button', { type: 'button', class: 'icon-btn small', title: t('moveUp'), disabled: index === 0, onclick: move(-1) }, [lucideIcon('arrow-up')]),
+        ctx.el('button', { type: 'button', class: 'icon-btn small', title: t('moveDown'), disabled: index === list.length - 1, onclick: move(1) }, [lucideIcon('arrow-down')]),
+        ctx.el('button', { type: 'button', class: 'ghost small danger-hover', onclick: () => { list.splice(index, 1); renderStyles(); } }, [
+          lucideIcon('trash-2'), ctx.el('span', { text: ` ${t('remove')}` })
         ])
       ])
     ]);
@@ -461,7 +462,7 @@ function renderHeaderIcons() {
       draft.headerIcons.splice(index, 1);
       renderHeaderIcons();
       fillDefaultHeaderIcon();
-    } }, [ctx.el('i', { class: 'fa fa-times' })])
+    } }, [lucideIcon('x')])
   ])));
 }
 
@@ -627,14 +628,14 @@ function renderTemplate() {
       }
       rows.append(ctx.el('div', { class: 'row-item template-row' }, [
         ...inputs,
-        ctx.el('button', { type: 'button', class: 'icon danger', title: t('removeRow'), onclick: () => { section.rows.splice(index, 1); renderTemplate(); } }, [ctx.el('i', { class: 'fa fa-times' })])
+        ctx.el('button', { type: 'button', class: 'icon-btn small danger-hover', title: t('removeRow'), onclick: () => { section.rows.splice(index, 1); renderTemplate(); } }, [lucideIcon('x')])
       ]));
     });
     const isServices = section.id === 'services';
     container.append(ctx.el('div', { class: 'template-section' }, [
       ctx.el('h3', {}, [ctx.el('i', { class: `fa ${section.icon}` }), ` ${section.title}`]),
       rows,
-      ctx.el('div', { class: 'row-buttons' }, [ctx.el('button', { type: 'button', class: 'small', text: isServices ? t('addLink') : t('addRow'), onclick: () => {
+      ctx.el('div', { class: 'row-buttons' }, [ctx.el('button', { type: 'button', class: 'ghost small', text: isServices ? t('addLink') : t('addRow'), onclick: () => {
         section.rows.push(isServices ? { type: 'link', name: '', url: 'https://' } : { type: 'field', key: '', value: '' });
         renderTemplate();
       } })])

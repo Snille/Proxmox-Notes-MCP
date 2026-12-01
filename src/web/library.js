@@ -2,6 +2,7 @@
 // icon size and encodes WebP, so the server needs no image library), the picker dialog with the
 // library and dashboard-icons, and the Font Awesome 4 icon list for heading icons.
 import { t } from './i18n.js';
+import { lucideIcon } from './lucide.js';
 
 const MAX_ORIGINAL_BYTES = 8_000_000;
 
@@ -187,15 +188,15 @@ export function renderGrid(container, icons, { el, selected, onPick, onRename, o
     if (onRename || onRemove) {
       const tools = el('div', { class: 'icon-card-tools' });
       if (onRename) {
-        tools.append(el('button', { type: 'button', class: 'icon', title: t('lib.rename'), onclick: () => {
+        tools.append(el('button', { type: 'button', class: 'icon-btn small', title: t('lib.rename'), onclick: () => {
           const next = prompt(t('lib.renamePrompt'), icon.label);
           if (next && next.trim() && next.trim() !== icon.label) onRename(icon, next.trim());
-        } }, [el('i', { class: 'fa fa-pencil' })]));
+        } }, [lucideIcon('pencil')]));
       }
       if (onRemove) {
-        tools.append(el('button', { type: 'button', class: 'icon danger', title: t('remove'), onclick: () => {
+        tools.append(el('button', { type: 'button', class: 'icon-btn small danger-hover', title: t('remove'), onclick: () => {
           if (confirm(t('lib.removeConfirm', { name: icon.label }))) onRemove(icon);
-        } }, [el('i', { class: 'fa fa-trash' })]));
+        } }, [lucideIcon('trash-2')]));
       }
       card.append(tools);
     }
@@ -464,7 +465,7 @@ export function openIconDialog({ el, toast, size, images = [], mode = 'pick', ta
     card.classList.remove('saving');
     if (message) {
       card.classList.add('saved');
-      badge.replaceChildren(el('i', { class: 'fa fa-check' }), ` ${t('gen.saved')}`);
+      badge.replaceChildren(lucideIcon('check'), ` ${t('gen.saved')}`);
       status.className = 'small test-ok';
       status.textContent = message;
     } else {
@@ -544,7 +545,7 @@ export function openIconDialog({ el, toast, size, images = [], mode = 'pick', ta
   };
 
   const setTab = name => {
-    for (const button of dialog.querySelectorAll('[data-icon-tab]')) button.classList.toggle('active', button.dataset.iconTab === name);
+    for (const button of dialog.querySelectorAll('[data-icon-tab]')) button.classList.toggle('on', button.dataset.iconTab === name);
     $('iconTabLibrary').hidden = name !== 'library';
     $('iconTabDashboard').hidden = name !== 'dashboard';
     $('iconTabGenerate').hidden = name !== 'generate';

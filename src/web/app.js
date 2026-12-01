@@ -13,6 +13,7 @@ import { embedImage } from './icons.js';
 import { addIcon, iconUrl, labelFromFile, openIconDialog } from './library.js';
 import { renderPreview } from './preview.js';
 import { initSettings, openSettings, refreshSettings } from './settings.js';
+import { lucideIcon } from './lucide.js';
 
 const $ = id => document.getElementById(id);
 
@@ -115,7 +116,11 @@ function setPreference(name, value) {
 
 function applyAppearance() {
   const defaults = state.options?.appearance ?? { theme: 'system', language: 'en' };
-  document.documentElement.dataset.theme = getPreference('theme') || defaults.theme;
+  if (state.options) {
+    // Remembered so theme.js can use the default before the settings load next time.
+    try { localStorage.setItem('proxmox-notes.defaultTheme', defaults.theme); } catch { /* storage may be blocked */ }
+  }
+  window.ProxmoxNotesTheme?.apply(getPreference('theme') || defaults.theme);
   setLanguage(getPreference('language') || defaults.language);
   refreshTexts();
 }
@@ -246,7 +251,7 @@ function renderSections() {
     const rows = el('div', { class: 'rows' });
     section.rows.forEach((row, rowIndex) => rows.append(renderRow(section, row, rowIndex)));
     const isServices = section.id === 'services';
-    const addField = el('button', { type: 'button', class: 'small', text: isServices ? t('addLink') : t('addRow'), onclick: () => {
+    const addField = el('button', { type: 'button', class: 'ghost small', text: isServices ? t('addLink') : t('addRow'), onclick: () => {
       section.rows.push(isServices ? { type: 'link', name: '', url: 'https://' } : { type: 'field', key: '', value: '' });
       renderSections();
       update();
@@ -285,9 +290,9 @@ function renderRow(section, row, index) {
   }
   return el('div', { class: 'row-item' }, [
     ...inputs,
-    el('button', { type: 'button', class: 'icon', title: t('moveUp'), onclick: move(-1) }, [el('i', { class: 'fa fa-arrow-up' })]),
-    el('button', { type: 'button', class: 'icon', title: t('moveDown'), onclick: move(1) }, [el('i', { class: 'fa fa-arrow-down' })]),
-    el('button', { type: 'button', class: 'icon danger', title: t('removeRow'), onclick: remove }, [el('i', { class: 'fa fa-times' })])
+    el('button', { type: 'button', class: 'icon-btn small', title: t('moveUp'), onclick: move(-1) }, [lucideIcon('arrow-up')]),
+    el('button', { type: 'button', class: 'icon-btn small', title: t('moveDown'), onclick: move(1) }, [lucideIcon('arrow-down')]),
+    el('button', { type: 'button', class: 'icon-btn small danger-hover', title: t('removeRow'), onclick: remove }, [lucideIcon('x')])
   ]);
 }
 
@@ -387,7 +392,7 @@ async function openHistory() {
       list.append(el('li', {}, [
         el('span', { class: 'when', text: new Date(snapshot.takenAt).toLocaleString() }),
         el('span', { class: 'muted small', text: t('history.chars', { count: snapshot.length }) }),
-        el('button', { type: 'button', class: 'small', text: t('history.load'), onclick: () => loadSnapshot(source, snapshot.id) })
+        el('button', { type: 'button', class: 'ghost small', text: t('history.load'), onclick: () => loadSnapshot(source, snapshot.id) })
       ]));
     }
   } catch (error) {
@@ -436,7 +441,7 @@ function renderOutput() {
 function renderIcon() {
   const thumb = $('iconThumb');
   const image = state.mode === 'form' ? state.doc?.image : null;
-  thumb.replaceChildren(image?.src ? el('img', { src: image.src, alt: t('icon') }) : el('i', { class: 'fa fa-picture-o' }));
+  thumb.replaceChildren(image?.src ? el('img', { src: image.src, alt: t('icon') }) : lucideIcon('image'));
   if (!image?.src) {
     $('iconInfo').textContent = t('icon.none');
   } else if (image.src.startsWith('data:')) {
@@ -598,10 +603,10 @@ const NOTE_BADGES = {
 // image is embedded. A link wins, since that is the dependency worth seeing.
 function imageMark(images) {
   if (images?.linked?.length) {
-    return el('i', { class: 'fa fa-link image-mark linked', title: t('guest.linked', { hosts: images.linked.join(', ') }) });
+    return lucideIcon('link', { class: 'image-mark linked', title: t('guest.linked', { hosts: images.linked.join(', ') }) });
   }
   if (images?.embedded) {
-    return el('i', { class: 'fa fa-picture-o image-mark embedded', title: t('guest.embedded') });
+    return lucideIcon('image', { class: 'image-mark embedded', title: t('guest.embedded') });
   }
   return null;
 }
@@ -616,7 +621,7 @@ function renderGuests() {
     const badge = NOTE_BADGES[guest.notes] ?? null;
     list.append(el('li', {}, [
       el('button', { type: 'button', class: 'guest', 'data-vmid': guest.vmid, title: guest.noteTitle || guest.name, onclick: () => openGuest(guest) }, [
-        el('i', { class: `fa ${guest.type === 'lxc' ? 'fa-cube' : 'fa-desktop'} status-${guest.status}` }),
+        lucideIcon(guest.type === 'lxc' ? 'box' : 'monitor', { class: `status-${guest.status}` }),
         el('span', { class: 'vmid', text: String(guest.vmid) }),
         el('span', { class: 'name', text: guest.name }),
         imageMark(guest.images),
@@ -776,9 +781,9 @@ function bindInputs() {
   $('btnReload').addEventListener('click', loadGuests);
   $('guestFilter').addEventListener('input', renderGuests);
 
-  for (const tab of document.querySelectorAll('.tabs button')) {
+  for (const tab of document.querySelectorAll('[data-tab]')) {
     tab.addEventListener('click', () => {
-      for (const other of document.querySelectorAll('.tabs button')) other.classList.toggle('active', other === tab);
+      for (const other of document.querySelectorAll('[data-tab]')) other.classList.toggle('on', other === tab);
       $('preview').hidden = tab.dataset.tab !== 'preview';
       $('markdownOut').hidden = tab.dataset.tab !== 'markdown';
     });

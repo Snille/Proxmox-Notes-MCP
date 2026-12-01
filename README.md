@@ -2,7 +2,9 @@
 
 A self-hosted service that creates, reads and edits the Notes (description) of Proxmox LXC containers and VMs. It has a web GUI, a REST API and an MCP server, and it replaces the browser-only [Proxmox Notes Generator](https://github.com/Snille/Proxmox-Notes).
 
-Status: **0.15.2.** The Notes format, the server (REST, MCP, Docker), reading and writing Notes in Proxmox, the web GUI with its settings page (English and Swedish) and the icon library and icon generation with ComfyUI work, and a ready-made image is published. The cloud image services are not built yet.
+![The web GUI: the guests of a Proxmox host on the left, the form for one guest's Note in the middle and the preview of how Proxmox will show it on the right (made-up demo data)](docs/images/editor.png)
+
+Status: **0.19.0.** The Notes format, the server (REST, MCP, Docker), reading and writing Notes in Proxmox, the web GUI with its settings page (English and Swedish) and the icon library and icon generation with ComfyUI work, and a ready-made image is published. The cloud image services are not built yet.
 
 ## What it will do
 
@@ -94,7 +96,7 @@ The guests' facts come from their config: hostname, IP (static, or the DHCP addr
 - **Languages**: English and Swedish. A missing Swedish text falls back to English; a test checks that both languages have every text the page uses.
 - **Themes**: dark (default), light, or follow the system.
 
-The browser loads the Notes format modules from `/format/`, so the preview matches what the server renders. Font Awesome 4.7 is bundled (font: SIL OFL 1.1, CSS: MIT; see `src/web/vendor/font-awesome/LICENSE.txt`), because Proxmox uses that version for the icons in Notes.
+The browser loads the Notes format modules from `/format/`, so the preview matches what the server renders. The look comes from Snille's WebUI Kit, copied into `src/web/kit/` (stylesheet, Lucide icons, fonts; see `src/web/kit/VERSION`); `src/web/style.css` only adds the layout and what this app alone has. To update it, run `python tools/copy_kit.py <this repo>/src/web` in the kit's repository. Font Awesome 4.7 is bundled too (font: SIL OFL 1.1, CSS: MIT; see `src/web/vendor/font-awesome/LICENSE.txt`), but only for the icons in a Note itself, because Proxmox uses that version for them.
 
 ## Icon generation
 
@@ -210,7 +212,7 @@ The workflow checks that the tag matches `package.json`, runs the tests, builds 
 | `src/comfyui.mjs` | Icon generation: the ComfyUI client, the built-in recipe, own workflows and the jobs |
 | `src/imaging.mjs` | Drawing icons on the server for MCP (sharp): trim, draw WebP and its smaller copies, previews |
 | `src/icons.mjs`, `src/dashboard-icons.mjs` | The icon library (`/data/icons`) and the dashboard-icons search |
-| `src/web/` | The web GUI: `app.js`, `settings.js`, `library.js` (icon library and picker), `packs.js` and `zip.js` (icon packs), `preview.js` (Proxmox-like rendering and sanitizing), `icons.js` (embedding within the size limit), `i18n.js` (texts), bundled Font Awesome |
+| `src/web/` | The web GUI: `app.js`, `settings.js`, `library.js` (icon library and picker), `packs.js` and `zip.js` (icon packs), `preview.js` (Proxmox-like rendering and sanitizing), `icons.js` (embedding within the size limit), `i18n.js` (texts), `theme.js` (dark or light before the page draws), `lucide.js` (interface icons), `kit/` (Snille's WebUI Kit), bundled Font Awesome (Note icons only) |
 | `test/` | Vitest tests |
 | `.github/workflows/ci.yml` | Tests on every push; image and GitHub release on a version tag |
 | `reference/examples/` | Eleven real Notes with addresses and names replaced, used as golden test files |
@@ -241,6 +243,6 @@ The service sends nothing to the author: no telemetry, no update check. It talks
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The bundled Font Awesome 4.7 has its own licence (font: SIL OFL 1.1, CSS: MIT).
+MIT, see [LICENSE](LICENSE). The bundled Font Awesome 4.7 has its own licence (font: SIL OFL 1.1, CSS: MIT); the Lucide icons (ISC) and the Inter and JetBrains Mono fonts (SIL OFL 1.1) in `src/web/kit/` have theirs.
 
 [![M8ven Verified](https://m8ven.ai/badge/mcp/snille-proxmox-notes-mcp-1kf9b2?variant=verified&v=b89df76c24209d03b37decf2dd261edd)](https://m8ven.ai/mcp/snille-proxmox-notes-mcp-1kf9b2?s=readme)
