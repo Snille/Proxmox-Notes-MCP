@@ -12,6 +12,9 @@ services:
       # Host names the service answers to, comma-separated, for example notes.example.com.
       # Recommended behind a reverse proxy. Empty means any.
       ALLOWED_HOSTS: ""
+      # Set a long random value (for example: openssl rand -hex 32) to require it for the web GUI,
+      # /api and /mcp. Needed on a Docker host where other people run containers. Empty means no login.
+      ACCESS_KEY: ""
       # Set a long random value when the reverse proxy lets /mcp through without its own login.
       MCP_TOKEN: ""
     volumes:

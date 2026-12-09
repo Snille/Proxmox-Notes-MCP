@@ -1,5 +1,14 @@
 # History
 
+## 0.20.0 - 2026-12-09
+
+- Optional access key, `ACCESS_KEY`. When it is set, every request to `/api/*` and `/mcp` needs the key (`Authorization: Bearer <key>` or `x-access-key: <key>`) or a session cookie, else HTTP 401 with a JSON error. The key is compared in constant time. Empty (the default) changes nothing. Reason: on a shared Docker host (for example one where users start their own containers through Portainer CE) anyone can start a container with `--network host`, which reach every service on the host's `127.0.0.1`; a proxy login does not stop them, so the service must check a key itself.
+- The web GUI has a login page (`/login.html`, WebUI Kit, English and Swedish) and **Sign out** in the top bar. A login sets an HttpOnly, SameSite=Strict session cookie for 30 days, `Secure` over HTTPS or behind a proxy that sends `X-Forwarded-Proto: https`. Sessions live in memory, so a restart signs everyone out. Without a session, `/` goes to the login page and a 401 from the API sends the GUI back there.
+- Open without the key: `/health/live` (the Docker health check), `/api/auth/status`, `/api/auth/login`, `/api/auth/logout` and the GUI's static files, which hold no data. Login attempts count in `RATE_LIMIT`.
+- `MCP_TOKEN` works as before and opens `/mcp` only. With both set, `/mcp` takes either the token or the key; `/api` takes only the key. `/mcp` now answers 401 with a JSON error instead of an empty body.
+- The start-up log says whether an access key is set. The README documents `ACCESS_KEY` and the `HOST` setting (the listen address, `0.0.0.0` by default), which was missing. `PRIVACY.md` mentions the session cookie.
+- Tests: 401 without the key, 200 with Bearer, `x-access-key` and the session cookie, a wrong key, logout, the `Secure` flag, the rate limit on failed logins, `MCP_TOKEN` next to the key, and an empty `ACCESS_KEY` that leaves everything open.
+
 ## 0.19.0 - 2026-12-01
 
 - The web GUI runs on Snille's WebUI Kit 0.4.3 (in `src/web/kit/`), like Erik's other services: the kit's colours, type, buttons, fields, tabs and dialogs in the snille skin, dark and light. `style.css` keeps only the layout and the parts this app alone has, written with the kit's tokens; the Proxmox-like preview keeps Proxmox's own colours.

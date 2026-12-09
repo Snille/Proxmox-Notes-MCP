@@ -161,6 +161,94 @@ describe('MCP', () => {
   });
 });
 
+describe('access key', () => {
+  const KEY = 'test-access-key-not-secret';
+  const tools = { jsonrpc: '2.0', id: 1, method: 'tools/list' };
+  const mcpHeaders = { accept: 'application/json, text/event-stream' };
+
+  it('leaves /api, /mcp and the page open when ACCESS_KEY is empty', async () => {
+    const { base } = await start();
+    expect((await fetch(`${base}/api/options`)).status).toBe(200);
+    expect((await post(base, '/mcp', tools, mcpHeaders)).status).toBe(200);
+    expect((await fetch(`${base}/`, { redirect: 'manual' })).status).toBe(200);
+    expect(await (await fetch(`${base}/api/auth/status`)).json()).toEqual({ required: false, signedIn: false });
+  });
+
+  it('answers 401 JSON without the key and accepts Bearer and x-access-key', async () => {
+    const { base } = await start({ ACCESS_KEY: KEY });
+    const refused = await fetch(`${base}/api/options`);
+    expect(refused.status).toBe(401);
+    expect(refused.headers.get('content-type')).toContain('application/json');
+    expect((await refused.json()).error).toBeTruthy();
+    expect((await post(base, '/api/tools/notes_status', {})).status).toBe(401);
+    expect((await post(base, '/mcp', tools, mcpHeaders)).status).toBe(401);
+
+    expect((await fetch(`${base}/api/options`, { headers: { authorization: `Bearer ${KEY}` } })).status).toBe(200);
+    expect((await fetch(`${base}/api/options`, { headers: { 'x-access-key': KEY } })).status).toBe(200);
+    expect((await post(base, '/mcp', tools, { ...mcpHeaders, 'x-access-key': KEY })).status).toBe(200);
+
+    expect((await fetch(`${base}/api/options`, { headers: { authorization: 'Bearer wrong' } })).status).toBe(401);
+    expect((await fetch(`${base}/api/options`, { headers: { 'x-access-key': `${KEY}x` } })).status).toBe(401);
+  });
+
+  it('keeps the health check, the login page and its files open', async () => {
+    const { base } = await start({ ACCESS_KEY: KEY });
+    expect((await fetch(`${base}/health/live`)).status).toBe(200);
+    for (const path of ['/login.html', '/login.js', '/i18n.js', '/kit/snille.css', '/style.css', '/theme.js']) {
+      expect((await fetch(`${base}${path}`)).status, path).toBe(200);
+    }
+    const page = await fetch(`${base}/`, { redirect: 'manual' });
+    expect(page.status).toBe(302);
+    expect(page.headers.get('location')).toBe('/login.html');
+    expect(await (await fetch(`${base}/api/auth/status`)).json()).toEqual({ required: true, signedIn: false });
+  });
+
+  it('signs in with the key, uses the session cookie, and signs out', async () => {
+    const { base } = await start({ ACCESS_KEY: KEY });
+    const wrong = await post(base, '/api/auth/login', { key: 'wrong' });
+    expect(wrong.status).toBe(401);
+    expect(wrong.headers.get('set-cookie')).toBeNull();
+
+    const login = await post(base, '/api/auth/login', { key: KEY });
+    expect(login.status).toBe(200);
+    const setCookie = login.headers.get('set-cookie');
+    expect(setCookie).toMatch(/HttpOnly/);
+    expect(setCookie).toMatch(/SameSite=Strict/);
+    expect(setCookie).not.toMatch(/Secure/);
+    const cookie = setCookie.split(';')[0];
+
+    expect((await fetch(`${base}/api/options`, { headers: { cookie } })).status).toBe(200);
+    expect((await fetch(`${base}/`, { headers: { cookie }, redirect: 'manual' })).status).toBe(200);
+    expect((await post(base, '/mcp', tools, { ...mcpHeaders, cookie })).status).toBe(200);
+    expect(await (await fetch(`${base}/api/auth/status`, { headers: { cookie } })).json()).toEqual({ required: true, signedIn: true });
+    expect((await fetch(`${base}/api/options`, { headers: { cookie: 'proxmox_notes_session=made-up' } })).status).toBe(401);
+
+    expect((await post(base, '/api/auth/logout', {}, { cookie })).headers.get('set-cookie')).toMatch(/Max-Age=0/);
+    expect((await fetch(`${base}/api/options`, { headers: { cookie } })).status).toBe(401);
+  });
+
+  it('marks the cookie Secure behind a proxy that says HTTPS', async () => {
+    const { base } = await start({ ACCESS_KEY: KEY });
+    const login = await post(base, '/api/auth/login', { key: KEY }, { 'x-forwarded-proto': 'https' });
+    expect(login.headers.get('set-cookie')).toMatch(/; Secure/);
+  });
+
+  it('counts failed attempts in the rate limit', async () => {
+    const { base } = await start({ ACCESS_KEY: KEY, RATE_LIMIT: '2' });
+    expect((await post(base, '/api/auth/login', { key: 'a' })).status).toBe(401);
+    expect((await post(base, '/api/auth/login', { key: 'b' })).status).toBe(401);
+    expect((await post(base, '/api/auth/login', { key: KEY })).status).toBe(429);
+  });
+
+  it('lets MCP_TOKEN open /mcp only, next to the access key', async () => {
+    const { base } = await start({ ACCESS_KEY: KEY, MCP_TOKEN: 'test-token-not-secret' });
+    const token = { authorization: 'Bearer test-token-not-secret' };
+    expect((await post(base, '/mcp', tools, { ...mcpHeaders, ...token })).status).toBe(200);
+    expect((await post(base, '/mcp', tools, { ...mcpHeaders, authorization: `Bearer ${KEY}` })).status).toBe(200);
+    expect((await fetch(`${base}/api/options`, { headers: token })).status).toBe(401);
+  });
+});
+
 describe('settings: Proxmox hosts', () => {
   const host = { id: 'pve1', name: 'PVE 1', baseUrl: 'https://127.0.0.1:1', tokenId: 'proxmox-notes@pve!notes', tokenSecret: 'not-a-real-secret', verifyTls: false };
   const put = (base, body, id = body.id) => fetch(`${base}/api/settings/hosts/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });

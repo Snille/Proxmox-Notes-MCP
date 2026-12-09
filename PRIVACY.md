@@ -23,7 +23,9 @@ Nothing is deleted on its own. Delete files in the data folder to remove them.
 
 The web GUI keeps a few choices in your browser (`localStorage`): settings such as
 language and theme, the last layout and Proxmox host, the ticked AI styles and where a
-new icon is saved. It sets no cookies.
+new icon is saved. When the instance has an access key (`ACCESS_KEY`), signing in sets
+one cookie: a random session id (HttpOnly, SameSite=Strict), kept for at most 30 days.
+The key itself is not stored in the browser. Without an access key it sets no cookies.
 
 ## Where an instance sends data
 

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" data-skin="snille" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proxmox Notes</title>
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/kit/snille.css">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <script src="/kit/icons.js"></script>
+  <header class="app-bar topbar">
+    <h1><svg class="lucide inline brand" aria-hidden="true"><use href="#lucide-notebook-pen"></use></svg> Proxmox <span>Notes</span></h1>
+  </header>
+  <main class="login-page">
+    <form class="card login-card" id="loginForm">
+      <h3><svg class="lucide inline" aria-hidden="true"><use href="#lucide-key-round"></use></svg> <span data-i18n="login.title">Sign in</span></h3>
+      <p class="muted small" data-i18n="login.help">This service needs an access key. Your administrator has it.</p>
+      <label for="accessKey" data-i18n="login.key">Access key</label>
+      <input id="accessKey" type="password" autocomplete="current-password" required autofocus>
+      <p id="loginError" class="login-error small" role="alert" hidden></p>
+      <div class="row-buttons">
+        <button id="btnLogin" type="submit"><svg class="lucide inline" aria-hidden="true"><use href="#lucide-log-in"></use></svg> <span data-i18n="login.submit">Sign in</span></button>
+      </div>
+    </form>
+  </main>
+  <script type="module" src="/login.js"></script>
+</body>
+</html>

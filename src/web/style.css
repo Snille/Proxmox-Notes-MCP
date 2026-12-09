@@ -225,3 +225,10 @@ pre.code { font-size: var(--fs-xs); }
 .image-mark { flex: none; }
 .image-mark.linked { color: var(--warn); }
 .image-mark.embedded { color: var(--muted); }
+
+/* Login page (ACCESS_KEY) */
+.login-page { display: flex; justify-content: center; padding: var(--space-7) var(--space-4); }
+.login-card { width: min(26rem, 100%); }
+.login-card input { width: 100%; }
+.login-card .row-buttons { margin-top: var(--space-3); }
+.login-error { color: var(--danger); margin: var(--space-2) 0 0; }

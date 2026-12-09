@@ -34,6 +34,30 @@ const state = {
   message: null
 };
 
+// ---------- access key ----------
+
+// With ACCESS_KEY set, a request without a valid session gets 401: the session ended (or the
+// service restarted), so the browser goes back to the login page.
+const nativeFetch = window.fetch.bind(window);
+window.fetch = async (...args) => {
+  const response = await nativeFetch(...args);
+  if (response.status === 401 && new URL(response.url, location.href).origin === location.origin) {
+    location.assign('/login.html');
+  }
+  return response;
+};
+
+async function showLogout() {
+  const status = await nativeFetch('/api/auth/status').then(r => r.json()).catch(() => null);
+  if (!status?.required) return;
+  const button = $('btnLogout');
+  button.hidden = false;
+  button.addEventListener('click', async () => {
+    await nativeFetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
+    location.assign('/login.html');
+  });
+}
+
 // ---------- small helpers ----------
 
 async function api(tool, args = {}) {
@@ -118,7 +142,10 @@ function applyAppearance() {
   const defaults = state.options?.appearance ?? { theme: 'system', language: 'en' };
   if (state.options) {
     // Remembered so theme.js can use the default before the settings load next time.
-    try { localStorage.setItem('proxmox-notes.defaultTheme', defaults.theme); } catch { /* storage may be blocked */ }
+    try {
+      localStorage.setItem('proxmox-notes.defaultTheme', defaults.theme);
+      localStorage.setItem('proxmox-notes.defaultLanguage', defaults.language);
+    } catch { /* storage may be blocked */ }
   }
   window.ProxmoxNotesTheme?.apply(getPreference('theme') || defaults.theme);
   setLanguage(getPreference('language') || defaults.language);
@@ -810,6 +837,7 @@ function bindInputs() {
 async function start() {
   applyTranslations(document);
   bindInputs();
+  showLogout();
   try {
     const [status, options] = await Promise.all([api('notes_status'), fetch('/api/options').then(r => r.json())]);
     $('version').textContent = `v${status.version}`;

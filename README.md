@@ -4,7 +4,7 @@ A self-hosted service that creates, reads and edits the Notes (description) of P
 
 ![The web GUI: the guests of a Proxmox host on the left, the form for one guest's Note in the middle and the preview of how Proxmox will show it on the right (made-up demo data)](docs/images/editor.png)
 
-Status: **0.19.0.** The Notes format, the server (REST, MCP, Docker), reading and writing Notes in Proxmox, the web GUI with its settings page (English and Swedish) and the icon library and icon generation with ComfyUI work, and a ready-made image is published. The cloud image services are not built yet.
+Status: **0.20.0.** The Notes format, the server (REST, MCP, Docker), reading and writing Notes in Proxmox, the web GUI with its settings page (English and Swedish) and the icon library and icon generation with ComfyUI work, and a ready-made image is published. The cloud image services are not built yet.
 
 ## What it will do
 
@@ -26,7 +26,7 @@ Status: **0.19.0.** The Notes format, the server (REST, MCP, Docker), reading an
 | Layout | One full-width HTML table with the header inside; the old Markdown layout is still read and can be chosen | It fills the Proxmox Notes panel and gets the alternating row colours (tested in Proxmox 2026-10-17). |
 | Data model | One JSON document per Note | The web GUI, REST, MCP and JSON export all use the same model; Markdown is rendered from it. |
 | Writes | Preview first; the old Note is saved as a snapshot before every write | A write overwrites the old text in Proxmox. The snapshot makes it reversible. |
-| Login | None in the service; put it behind a reverse proxy with authentication (for example Authelia) | One less thing to build and maintain; the proxy already does it well. |
+| Login | Optional: one shared access key (`ACCESS_KEY`). Without it, put the service behind a reverse proxy with authentication (for example Authelia). | A proxy login does the job well at home. On a shared Docker host other users' containers can reach the service directly (for example with `--network host`), so the service must be able to check a key itself. One shared key, no user accounts: it keeps the service simple. |
 
 ## Connect a Proxmox host
 
@@ -116,7 +116,7 @@ The image is `ghcr.io/snille/proxmox-notes-mcp`, built for `linux/amd64` and `li
 
 1. **Stacks → Add stack**, name it for example `proxmox-notes`.
 2. **Web editor**: paste [compose.yaml](compose.yaml). (Or **Repository**: `https://github.com/Snille/Proxmox-Notes-MCP`, compose path `compose.yaml`.)
-3. Change the port, `ALLOWED_HOSTS` and `MCP_TOKEN` if you need to, then **Deploy the stack**.
+3. Change the port, `ALLOWED_HOSTS`, `ACCESS_KEY` and `MCP_TOKEN` if you need to, then **Deploy the stack**.
 4. Open `http://<host>:8080/` and add a Proxmox host under **Settings → Proxmox hosts** (see [Connect a Proxmox host](#connect-a-proxmox-host)).
 
 To update, open the stack, choose **Update the stack** and turn on **Re-pull image**. The data stays in the volume.
@@ -146,13 +146,26 @@ All settings are environment variables:
 | Variable | Default | Meaning |
 |----------|---------|---------|
 | `PORT` | `8080` | Port inside the container |
+| `HOST` | `0.0.0.0` | Address the service listens on. `0.0.0.0` is every interface (right in a container); `127.0.0.1` only takes connections from the same machine. |
 | `DATA_DIR` | `/data` in the image | Where options, targets, snapshots and icons are kept |
 | `TARGETS_FILE` | `$DATA_DIR/targets.json` | The Proxmox hosts and their tokens |
 | `ALLOWED_HOSTS` | empty (any) | Comma-separated host names the service answers to, for example `notes.example.com`. Recommended behind a reverse proxy. |
-| `MCP_TOKEN` | empty (none) | When set, `/mcp` needs `Authorization: Bearer <token>`. Use it when the proxy lets `/mcp` through without its own login, because MCP clients cannot do a browser login. |
+| `ACCESS_KEY` | empty (none) | When set, every request to `/api/*` and `/mcp` needs this key: `Authorization: Bearer <key>`, `x-access-key: <key>`, or a session cookie from the login page. Without it the answer is HTTP 401 (JSON). The web GUI shows a login page; see [Access key](#access-key). Use a long random value, for example `openssl rand -hex 32`. Empty: no login, as before. |
+| `MCP_TOKEN` | empty (none) | When set, `/mcp` needs `Authorization: Bearer <token>`. Use it when the proxy lets `/mcp` through without its own login, because MCP clients cannot do a browser login. With `ACCESS_KEY` set as well, `/mcp` takes either; the token never opens `/api`, so an assistant can get MCP without the key to everything. |
 | `RATE_LIMIT` | `600` | Requests per minute per client address to `/api` and `/mcp` (icon images are not counted). A client may use them in one burst; then they refill evenly. Too many get HTTP 429 with `Retry-After`. Behind a reverse proxy all users share one limit, because the proxy is the client. `0` turns it off. |
 
-The service has no login of its own. Never expose it without a reverse proxy that has authentication. Requests from a web page on another site are refused (`Origin` check), so a logged-in browser cannot be used against it by another page.
+Without `ACCESS_KEY` the service has no login of its own. Then never expose it without a reverse proxy that has authentication, and do not run it on a host where people you do not trust run containers: a container with `--network host` reaches every port on the host's `127.0.0.1`. Requests from a web page on another site are refused (`Origin` check), so a logged-in browser cannot be used against it by another page.
+
+#### Access key
+
+With `ACCESS_KEY` set:
+
+- `/api/*` and `/mcp` need the key (`Authorization: Bearer <key>` or `x-access-key: <key>`) or a session. The key is compared in constant time. Without it: HTTP 401, `{"error": ...}`.
+- Open without the key: `/health/live` (the Docker health check), `/api/auth/status`, `/api/auth/login`, `/api/auth/logout`, and the web GUI's static files (scripts, styles, fonts, icons; they hold no data). `/` sends a browser without a session to `/login.html`.
+- The login page takes the key once. The server answers with a cookie `proxmox_notes_session`: HttpOnly, SameSite=Strict, valid for 30 days, and `Secure` when the request came over HTTPS (directly, or through a proxy that sends `X-Forwarded-Proto: https`). **Sign out** in the top bar ends the session. Sessions are kept in memory, so a restart signs everyone out.
+- Every login attempt counts in `RATE_LIMIT`, like every other request to `/api` and `/mcp`, so the key cannot be guessed quickly. Too many: HTTP 429.
+- An MCP client sends the key as a header, for example `claude mcp add --transport http notes http://host:9611/mcp --header "x-access-key: <key>"`. Or give it `MCP_TOKEN` instead, which opens `/mcp` only.
+- A REST client sends the same header: `curl -H "x-access-key: <key>" http://host:9611/api/options`.
 
 ### Options
 
@@ -164,7 +177,8 @@ The host settings (`/api/settings/...`) are offered in the web GUI and REST only
 
 | Path | What |
 |------|------|
-| `/` | Web GUI |
+| `/` | Web GUI (with `ACCESS_KEY`, `/login.html` first) |
+| `/api/auth/status`, `/api/auth/login`, `/api/auth/logout` | The access key: `GET` status says `{required, signedIn}`; `POST {key}` to login sets the session cookie (401 for a wrong key); `POST` to logout ends it |
 | `/api/icons` | The icon library: `GET` lists, `POST` adds (a WebP drawn by the browser, optional smaller copies as `variants: [{quality, webp}]`, plus the original, as base64), `PATCH`/`DELETE /api/icons/<id>` rename and remove, `GET /api/icons/<id>.webp` serves one |
 | `/api/generate` | `POST {subject, styles, count, host}` starts a generation; `GET /api/generate/<id>` shows its state and image URLs; `GET /api/generate/<id>/<n>.png` serves an image |
 | `/api/generator/test` | `POST` the generator settings (also unsaved ones) to test each ComfyUI host |

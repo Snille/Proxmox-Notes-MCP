@@ -27,6 +27,7 @@ server.listen(settings.port, settings.host, () => {
     port: settings.port,
     optionsSource: options.source,
     proxmoxHosts: proxmox.hosts().map(h => `${h.id} (${h.tls})`),
+    accessKey: settings.accessKey ? 'set' : 'not set',
     mcpToken: settings.mcpToken ? 'set' : 'not set',
     rateLimit: settings.rateLimit ? `${settings.rateLimit}/min` : 'off',
     allowedHosts: settings.allowedHosts

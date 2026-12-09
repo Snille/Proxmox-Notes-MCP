@@ -18,8 +18,15 @@ describe('WebUI Kit', () => {
     expect(read('kit/VERSION').trim()).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
+  it('is loaded by the login page', () => {
+    const login = read('login.html');
+    expect(login).toContain('data-skin="snille"');
+    expect(login).toContain('<link rel="stylesheet" href="/kit/snille.css">');
+    expect(login).toContain('<script src="/kit/icons.js"></script>');
+  });
+
   it('has every icon the GUI uses', () => {
-    const used = new Set([...html.matchAll(/#lucide-([a-z0-9-]+)/g)].map(match => match[1]));
+    const used = new Set([...(html + read('login.html')).matchAll(/#lucide-([a-z0-9-]+)/g)].map(match => match[1]));
     for (const file of readdirSync(webDir).filter(name => name.endsWith('.js'))) {
       for (const match of read(file).matchAll(/lucideIcon\(\s*'([a-z0-9-]+)'/g)) used.add(match[1]);
       for (const match of read(file).matchAll(/lucideIcon\([^)]*\?\s*'([a-z0-9-]+)'\s*:\s*'([a-z0-9-]+)'/g)) {

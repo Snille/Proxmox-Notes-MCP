@@ -1,9 +1,9 @@
-import { timingSafeEqual } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hostHeaderValidation } from '@modelcontextprotocol/node';
+import { bearerToken, createAuth, safeEqual } from './auth.mjs';
 import { createMcpNodeHandler } from './mcp.mjs';
 import { fetchDashboardIcon, searchDashboardIcons } from './dashboard-icons.mjs';
 import * as z from 'zod';
@@ -105,8 +105,8 @@ async function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
   }
 }
 
-// There is no login: the web GUI is meant to sit behind a reverse proxy with authentication.
-// A browser page on another site must still not be able to call this service, so a request
+// Login is optional (ACCESS_KEY); without it the web GUI is meant to sit behind a reverse proxy
+// with authentication. A browser page on another site must still not be able to call this service, so a request
 // that carries an Origin header must come from the same host.
 function isCrossOrigin(req) {
   const origin = req.headers.origin;
@@ -121,10 +121,47 @@ function isCrossOrigin(req) {
 }
 
 function hasMcpToken(req, token) {
-  const header = String(req.headers.authorization ?? '');
-  const given = Buffer.from(header.startsWith('Bearer ') ? header.slice(7) : '');
-  const expected = Buffer.from(token);
-  return given.length === expected.length && timingSafeEqual(given, expected);
+  const given = bearerToken(req);
+  return Boolean(given) && safeEqual(given, token);
+}
+
+function sendUnauthorized(res, error = 'An access key is required') {
+  const body = JSON.stringify({ error });
+  res.writeHead(401, {
+    'content-type': 'application/json; charset=utf-8',
+    'content-length': Buffer.byteLength(body),
+    'www-authenticate': 'Bearer',
+    ...SECURITY_HEADERS
+  });
+  res.end(body);
+}
+
+// Login, logout and status for the web GUI. Open without a key, and counted by the rate limit.
+async function handleAuth(req, res, url, auth) {
+  if (req.method === 'GET' && url.pathname === '/api/auth/status') {
+    sendJson(res, 200, { required: auth.enabled, signedIn: auth.enabled && auth.hasSession(req) });
+    return true;
+  }
+  if (req.method === 'POST' && url.pathname === '/api/auth/login') {
+    if (!auth.enabled) {
+      sendJson(res, 200, { required: false });
+      return true;
+    }
+    const setCookie = auth.login(req, (await readJsonBody(req)).key);
+    if (!setCookie) {
+      sendUnauthorized(res, 'Wrong access key');
+      return true;
+    }
+    res.setHeader('set-cookie', setCookie);
+    sendJson(res, 200, { required: true, signedIn: true });
+    return true;
+  }
+  if (req.method === 'POST' && url.pathname === '/api/auth/logout') {
+    if (auth.enabled) res.setHeader('set-cookie', auth.logout(req));
+    sendJson(res, 200, { signedIn: false });
+    return true;
+  }
+  return false;
 }
 
 function sendImage(res, data, type) {
@@ -267,6 +304,7 @@ export function createNotesServer({ settings, options, tools, proxmox, icons, ge
   const validateHost = settings.allowedHosts.length ? hostHeaderValidation(settings.allowedHosts) : null;
   const mcp = createMcpNodeHandler(tools);
   const limiter = createRateLimiter({ perMinute: settings.rateLimit });
+  const auth = createAuth({ accessKey: settings.accessKey });
 
   const server = createServer(async (req, res) => {
     if (validateHost && !validateHost(req, res)) {
@@ -288,6 +326,28 @@ export function createNotesServer({ settings, options, tools, proxmox, icons, ge
     try {
       if (req.method === 'GET' && url.pathname === '/health/live') {
         sendJson(res, 200, { ok: true, version });
+        return;
+      }
+
+      // The access key. The health check above, the login endpoints and the GUI's static files
+      // stay open; the page itself sends a browser without a session to the login page.
+      if (await handleAuth(req, res, url, auth)) {
+        return;
+      }
+      if (url.pathname === '/mcp') {
+        // MCP_TOKEN opens /mcp only; ACCESS_KEY (or a session) opens /mcp and /api.
+        const open = !settings.mcpToken && !auth.enabled;
+        if (!open && !auth.hasKey(req) && !auth.hasSession(req) && !(settings.mcpToken && hasMcpToken(req, settings.mcpToken))) {
+          sendUnauthorized(res);
+          return;
+        }
+      } else if (url.pathname.startsWith('/api/') && !auth.allows(req)) {
+        sendUnauthorized(res);
+        return;
+      }
+      if (auth.enabled && req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html') && !auth.allows(req)) {
+        res.writeHead(302, { location: '/login.html', ...SECURITY_HEADERS });
+        res.end();
         return;
       }
 
@@ -350,11 +410,6 @@ export function createNotesServer({ settings, options, tools, proxmox, icons, ge
       }
 
       if (url.pathname === '/mcp') {
-        if (settings.mcpToken && !hasMcpToken(req, settings.mcpToken)) {
-          res.writeHead(401, { 'www-authenticate': 'Bearer', ...SECURITY_HEADERS });
-          res.end();
-          return;
-        }
         await mcp.nodeHandler(req, res);
         return;
       }
